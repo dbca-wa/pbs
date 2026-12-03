@@ -829,6 +829,7 @@ class PrescriptionAdmin(DetailAdmin, BaseAdmin):
                 if obj.all_reviewed:
                     if obj.all_endorsed:
                         obj.endorsement_status = obj.ENDORSEMENT_APPROVED
+                        obj.endorsement_status_modified = endorsement.created
                         msg = (" All endorsements have been completed on "
                                "this ePFP.")
                         group = Group.objects.get(name='ePFP Application Administrator')
