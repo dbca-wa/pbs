@@ -785,7 +785,7 @@ function remove_rows() {
 
 function growl(response) {
     toastr.options = { timeOut: 10000, extendedTimeOut: 5000, closeButton: true };
-    toastr[response.type](response.message);
+    toastr[response.type === "danger" ? "error" : response.type](response.message);
 };
 
 
@@ -901,7 +901,7 @@ $('#update-button').click(function(){
     }
 
 }); 
-$('[data-bs-toggle="tooltip"]').tooltip(); 
+new bootstrap.Tooltip(document.body, { selector: '[data-bs-toggle="tooltip"]' });
 $('#id_approval_status').prop("multiple", "multiple");
 new Choices(document.getElementById('id_approval_status'), {
     removeItemButton: true,
