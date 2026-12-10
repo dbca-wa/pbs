@@ -1,4 +1,5 @@
 import os
+import logging
 import shutil
 import subprocess
 
@@ -10,6 +11,7 @@ from io import BytesIO
 import tempfile
 # from south.modelsinspector import add_introspection_rules
 
+logger = logging.getLogger(__name__)
 
 class ContentTypeRestrictedFileField(FileField):
     """
@@ -50,11 +52,13 @@ class ContentTypeRestrictedFileField(FileField):
                     subprocess.check_output(["convert", os.path.join(workdir, fname), os.path.join(workdir, pdfname)])
                     fname = pdfname
                 except subprocess.CalledProcessError:
+                    logger.exception("Failed to convert uploaded document to PDF")
                     raise ValidationError("File {} appears to be corrupt, "
                                           "please check and try again.".format(fname))
             try:
                 subprocess.check_output(["pdfinfo", "-box", os.path.join(workdir, fname)])
             except subprocess.CalledProcessError:
+                logger.exception("Failed to inspect uploaded PDF")
                 raise ValidationError("File {0} appears to be corrupt, please "
                                       "check and try again.".format(fname))
             # data.file = BytesIO(open(os.path.join(workdir, fname), "r").read())

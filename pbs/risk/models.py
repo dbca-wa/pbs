@@ -495,8 +495,8 @@ class TreatmentManager(models.Manager):
             return getattr(self.get_query_set(), name)
         try:
             return  super().__getattr__(name)
-        except:
-            raise AttributeError
+        except AttributeError:
+            raise
 
 
 

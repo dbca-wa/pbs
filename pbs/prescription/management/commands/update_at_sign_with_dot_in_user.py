@@ -43,4 +43,5 @@ class Command(BaseCommand):
                     print (user.username)
                     user.save()
                 except Exception as e:
+                    logger.exception('Failed to update username for user %s', user.pk)
                     print (e)

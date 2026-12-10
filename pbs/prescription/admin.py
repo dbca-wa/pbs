@@ -395,7 +395,8 @@ class PrescriptionAdmin(DetailAdmin, BaseAdmin):
             if item.is_approved:
                 try:
                     approved_until = date(item.current_approval.valid_to)
-                except:
+                except Exception:
+                    logger.exception('Failed to obtain approval expiry for prescription %s', item.pk)
                     approved_until = ""
             else:
                 approved_until = ""

@@ -1,11 +1,13 @@
 import os
 import mimetypes
 import subprocess
+import logging
 from PIL import Image
 
 from collections import namedtuple
 
 FileInfo = namedtuple('FileInfo', ['format', 'width', 'height', 'units'])
+logger = logging.getLogger(__name__)
 
 
 def get_dimensions(path, format='PDF', width=0, height=0, units='pt'):
@@ -26,13 +28,14 @@ def get_dimensions(path, format='PDF', width=0, height=0, units='pt'):
             # NOTE: The above command was not handling an execption by Imagemagick that returned the document dimension
             # plus an error message. The additional steps below are to handle this edge case as well as normal operation.
             try:
-                out = subprocess.check_output(["identify", "-format", "%Wx%H,", path]).strip()
+                out = subprocess.check_output(["identify", "-format", "%Wx%H,", path]).decode("utf-8").strip()
                 out = out.split('\n')
                 first = out[-1].strip().split(',')[0]
                 width, height = first.split('x')
                 width = int(width)
                 height = int(height)
-            except:
+            except Exception:
+                logger.warning("Failed to determine PDF dimensions with identify; trying pdfinfo", exc_info=True)
                 output = subprocess.check_output(["pdfinfo", path]).decode("utf-8")
                 for line in output.splitlines():
                     if line.startswith("Page size:"):
@@ -47,7 +50,7 @@ def get_dimensions(path, format='PDF', width=0, height=0, units='pt'):
             try:
                 image = Image.open(path)
             except IOError:
-                pass
+                logger.warning("Failed to determine image dimensions", exc_info=True)
             else:
                 format = image.format
                 # image.size is a tuple of (width, height)

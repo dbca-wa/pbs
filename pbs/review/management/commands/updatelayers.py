@@ -1,4 +1,5 @@
 import os
+import logging
 import re
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ from django.utils import timezone
 
 from pbs.email import PlainTextEmail
 from pbs.review.models import Layer
+
+logger = logging.getLogger('pbs')
 
 
 class Command(BaseCommand):
@@ -85,6 +88,7 @@ class Command(BaseCommand):
             try:
                 submission = self._get_latest_submission(api_url, timeout, auth)
             except Exception as exc:
+                logger.exception("Failed to check latest submission for layer %s", layer.name)
                 skipped_count += 1
                 errors.append("Failed to check latest submission for layer '{}': {}".format(layer.name, exc))
                 continue
@@ -108,6 +112,7 @@ class Command(BaseCommand):
             try:
                 submitted_at = self._parse_submitted_at(submitted_at_raw)
             except CommandError as exc:
+                logger.exception("Failed to parse submission date for layer %s", layer.name)
                 skipped_count += 1
                 errors.append("Failed to parse latest submission date for layer '{}': {}".format(layer.name, exc))
                 continue
@@ -183,6 +188,7 @@ class Command(BaseCommand):
                     .format(layer.name, output_path, submitted_at.isoformat())
                 )
             except Exception as exc:
+                logger.exception("Failed to update layer %s", layer.name)
                 errors.append("Failed to update layer '{}': {}".format(layer.name, exc))
                 not_extracted.append("{}: extraction did not complete".format(layer.name))
                 self.stderr.write(errors[-1])
@@ -226,6 +232,7 @@ class Command(BaseCommand):
                 from_address=settings.FEX_MAIL, context={'body': "\n".join(body)},
             )
         except Exception as exc:
+            logger.exception("Failed to send layer update summary email")
             self.stderr.write("Failed to send layer update summary email: {}".format(exc))
 
     def _build_shortened_api_url(self, catalogue_entry_id):
@@ -270,12 +277,14 @@ class Command(BaseCommand):
         try:
             os.makedirs(download_dir, exist_ok=True)
         except PermissionError as exc:
+            logger.exception("Cannot create layer download directory")
             raise CommandError(
                 "Cannot create download directory '{}': {}. "
                 "Use --download-dir with a writable path, for example '/tmp/pbs_downloads'.".format(download_dir, exc)
-            )
+            ) from exc
         except OSError as exc:
-            raise CommandError("Failed to prepare download directory '{}': {}".format(download_dir, exc))
+            logger.exception("Failed to prepare layer download directory")
+            raise CommandError("Failed to prepare download directory '{}': {}".format(download_dir, exc)) from exc
 
         if not os.path.isdir(download_dir):
             raise CommandError("Download path '{}' is not a directory.".format(download_dir))

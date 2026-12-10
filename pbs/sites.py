@@ -154,7 +154,7 @@ class PrescriptionSite(AuditSite):
     def index(self, request):
         try:
             profile = request.user.profile
-        except:
+        except Profile.DoesNotExist:
             profile = None
 
         url = reverse('admin:prescription_prescription_changelist')
@@ -293,7 +293,7 @@ class PrescriptionSite(AuditSite):
                 # If it's already a date (or datetime since datetime is subclass), return the date
                 try:
                     return date_value.date()
-                except Exception:
+                except AttributeError:
                     return date_value
             if isinstance(date_value, datetime.datetime):
                 return date_value.date()
@@ -310,14 +310,14 @@ class PrescriptionSite(AuditSite):
             for fmt in formats:
                 try:
                     return datetime.datetime.strptime(date_str, fmt).date()
-                except Exception:
+                except ValueError:
                     continue
             # As a final attempt, try ISO parsing with dateutil if available
             try:
                 from dateutil import parser as _parser
                 return _parser.parse(date_str).date()
-            except Exception:
-                log.warning('Could not parse date: %s, defaulting to today', date_str)
+            except (ValueError, OverflowError):
+                log.warning('Could not parse date: %s, defaulting to today', date_str, exc_info=True)
                 return datetime.date.today()
 
         if request.GET.get('fromDate'):

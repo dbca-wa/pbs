@@ -1,6 +1,7 @@
 # from django.conf.urls import url
 from django.urls import re_path
 from django.conf import settings
+from django.core.exceptions import FieldError
 from django.db.models import Count, Sum
 from tastypie.resources import ModelResource, Resource
 from tastypie.authorization import Authorization, ReadOnlyAuthorization, DjangoAuthorization
@@ -13,6 +14,9 @@ from django.contrib.auth.models import User
 from tastypie.http import HttpBadRequest, HttpUnauthorized, HttpAccepted
 from tastypie.exceptions import ImmediateHttpResponse, Unauthorized
 import json
+import logging
+
+logger = logging.getLogger('pbs')
 
 
 def generate_filtering(mdl):
@@ -51,8 +55,9 @@ class APIResource(ModelResource):
         # Get a list of unique values for the field passed in kwargs.
         try:
             qs = self._meta.queryset.values_list(kwargs['field_name'], flat=True).distinct()
-        except FieldError as e:
-            return self.create_response(request, data={'error': str(e)}, response_class=HttpBadRequest)
+        except FieldError:
+            logger.exception('Invalid field requested in API resource')
+            return self.create_response(request, data={'error': 'Invalid field.'}, response_class=HttpBadRequest)
         # Prepare return the HttpResponse.
         return self.create_response(request, data=list(qs))
 
@@ -79,8 +84,9 @@ class PrescribedBurnResource(APIResource):
                 fire_id_list = [i.strip() for i in request.GET.get('fire_id__in').strip('[').strip(']').split(',')]
                 qs = qs.filter(fire_id__in=fire_id_list)
             qs = qs.values('fire_id', 'region').annotate(area=Sum('area'))
-        except FieldError as e:
-            return self.create_response(request, data={'error': str(e)}, response_class=HttpBadRequest)
+        except FieldError:
+            logger.exception('Invalid field requested in prescribed burn API resource')
+            return self.create_response(request, data={'error': 'Invalid field.'}, response_class=HttpBadRequest)
         return self.create_response(request, data=list(qs))
 
 

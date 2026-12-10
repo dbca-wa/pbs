@@ -35,7 +35,6 @@ from django.template.loader import render_to_string
 from django.template import RequestContext
 from django.db.models import Q
 import subprocess
-import sys, traceback
 from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
 from django.forms import ModelChoiceField, ChoiceField
@@ -487,7 +486,8 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
                         params += '&include_final_report=true'
                     resp = requests.get(url=bfrs_base_url + 'api/v1/bushfire/fields/fire_number/?format=json' + params, auth=requests.auth.HTTPBasicAuth(settings.USER_SSO, settings.PASS_SSO), verify=False).json()
                     resp.insert(0, {u'fire_number': u'--------', u'name': u'', u'tenure__name': u'', u'other_tenure': u''})
-                except:
+                except Exception:
+                    logger.exception("BFRS fire number lookup failed")
                     resp = [{u'fire_number': u'BFRS lookup Failed', u'name': u'', u'tenure__name': u'', u'other_tenure': u''}]
                 return HttpResponse(json.dumps({'fire_numbers': resp}))
 
@@ -1398,6 +1398,7 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
         tomorrow = dt + timedelta(days=1) # relative to dt
         count = 0
         for i in objects:
+            original_id = i.pk
             try:
                 i.pk = None
                 i.date = tomorrow
@@ -1414,11 +1415,8 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
                 i.save()
                 count += 1
                 logger.info('Planned Record copied (268a today to 268a tomorrow). Record {}, today {}, tomorrow {}'.format(i.prescription.burn_id, dt, tomorrow))
-            except:
-                # records already exist - pk (pres, date) will not allow overwrite, so ignore the exception
-                logger.warn('Planned Record not copied. Record {} already exists on day {}'.format(i.prescription.burn_id, tomorrow))
-                traceback.print_exc(file=sys.stdout)
-                pass
+            except Exception:
+                logger.exception('Failed to copy planned record %s to %s', original_id, tomorrow)
 
         return count
 
@@ -1488,8 +1486,8 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
                 else:
                     if pb.prescription:
                         logger.warn('AnnualIndicativeBurnProgram: Prescription not present. {}'.format(fire_id))
-            except:
-                logger.warn('AnnualIndicativeBurnProgram: Prescription not present. {}'.format(fire_id))
+            except Exception:
+                logger.exception('Failed to compare AnnualIndicativeBurnProgram coordinates for %s', fire_id)
 
             user_acknow_formA = pb.user_a_record
             srm_acknow_formA = pb.srm_a_record
@@ -1575,7 +1573,7 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
             downloadname = "daily_burn_program_" + report_date.strftime('%Y-%m-%d') + ".pdf"
         else:
             downloadname = "daily_burn_program_" + template + "_" + report_date.strftime('%Y-%m-%d') + ".pdf"
-        error_response = HttpResponse(content_type='text/html')
+        error_response = HttpResponse(content_type='text/html', status=500)
         errortxt = downloadname.replace(".pdf", ".errors.txt.html")
         error_response['Content-Disposition'] = (
             '{0}; filename="{1}"'.format(
@@ -1628,12 +1626,10 @@ class PrescribedBurnAdmin(DetailAdmin, BaseAdmin):
         err_msg = None
         try:
             output = render_to_string("latex/" + template + ".tex", context)
-        except Exception as e:
-            import traceback
+        except Exception:
             err_msg = u"PDF tex template render failed (might be missing attachments):"
-            logger.error(err_msg + "\n{}".format(e))
-
-            error_response.write(err_msg + "\n\n{0}\n\n{1}".format(e,traceback.format_exc()))
+            logger.exception(err_msg)
+            error_response.write(err_msg)
             return error_response
 
         texpath = os.path.join(directory, texname)
@@ -2085,7 +2081,7 @@ class AircraftBurnAdmin(DetailAdmin, BaseAdmin):
         timestamp = now.isoformat().rsplit(
             ".")[0].replace(":", "")
         downloadname = "daily_burn_program.pdf"
-        error_response = HttpResponse(content_type='text/html')
+        error_response = HttpResponse(content_type='text/html', status=500)
         errortxt = downloadname.replace(".pdf", ".errors.txt.html")
         error_response['Content-Disposition'] = (
             '{0}; filename="{1}"'.format(
@@ -2130,12 +2126,10 @@ class AircraftBurnAdmin(DetailAdmin, BaseAdmin):
         err_msg = None
         try:
             output = render_to_string("latex/" + template + ".tex", context)
-        except Exception as e:
-            import traceback
+        except Exception:
             err_msg = u"PDF tex template render failed (might be missing attachments):"
-            logger.error(err_msg + "\n{}".format(e))
-
-            error_response.write(err_msg + "\n\n{0}\n\n{1}".format(e,traceback.format_exc()))
+            logger.exception(err_msg)
+            error_response.write(err_msg)
             return error_response
 
         texpath = os.path.join(directory, texname)

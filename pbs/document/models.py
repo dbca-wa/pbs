@@ -158,7 +158,10 @@ class Document(Audit):
     def filename(self):
         try:
             return os.path.basename(self.document.path)
-        except:
+        except ValueError:
+            return None
+        except Exception:
+            logger.exception('Failed to obtain document filename for document %s', self.pk)
             return None
 
     @property
@@ -168,7 +171,10 @@ class Document(Audit):
         """
         try:
             return os.path.exists(self.document.file.name)
-        except:
+        except ValueError:
+            return False
+        except Exception:
+            logger.exception('Failed to check file for document %s', self.pk)
             return False
 
 

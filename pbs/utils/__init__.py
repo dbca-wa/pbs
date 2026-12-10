@@ -98,7 +98,7 @@ def support_email(subject, msg, exception=None, msg_type='Warning'):
 
     try:
         env = os.getcwd().split('/')[-1].split('.')[0].split('-')[1].upper() # PROD/UAT/DEV etc
-    except:
+    except IndexError:
         env = ''
     # email_instance=settings.EMAIL_INSTANCE if hasattr(settings, 'EMAIL_INSTANCE') else ''
     # systemid = settings.SYSTEM_ID if hasattr(settings, 'SYSTEM_ID') else ''
