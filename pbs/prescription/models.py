@@ -31,7 +31,7 @@ from smart_selects.db_fields import ChainedForeignKey
 from pbs.email import PlainTextEmail
 from pbs.risk.models import Register, Risk, Action, Complexity, Context, Treatment
 
-logger = logging.getLogger("log." + __name__)
+logger = logging.getLogger(__name__)
 
 
 class JobQueue(models.Model):
@@ -573,7 +573,8 @@ class Prescription(Audit):
 
             else:
                 located = "TBD"
-        except ValueError as e:
+        except ValueError:
+            logger.exception('Failed to build tenure description for prescription %s', self.pk)
             located = "TBD"
 
         if self.last_year_unknown:
@@ -594,7 +595,8 @@ class Prescription(Audit):
 
             else:
                 veg_types = "TBD"
-        except ValueError as e:
+        except ValueError:
+            logger.exception('Failed to build fuel type description for prescription %s', self.pk)
             veg_types = "TBD"
 
         return (
@@ -702,7 +704,7 @@ class Prescription(Audit):
             if yr2 != yr1 + 1:
                 raise ValidationError("Financial Year must be consecutive years and "
                                       "in the format '2015/2016'")
-        except:
+        except (AttributeError, IndexError, TypeError, ValueError, ValidationError):
             raise ValidationError("Financial Year must be consecutive years and "
                                   "in the format '2015/2016'")
         if self.financial_year and yr2 < timezone.now().year:
@@ -766,8 +768,8 @@ class Prescription(Audit):
                     if os.path.exists(doc.document.path):
                         total_size += doc.document.size
                 return round(total_size/1024/1024., 2)
-        except:
-            pass
+        except Exception:
+            logger.exception('Failed to calculate uploaded document size for prescription %s', self.pk)
         return 0.0
 
     @property
@@ -781,7 +783,7 @@ class Prescription(Audit):
                          for d in self.document_set.all()
                          if os.path.exists(d.document.path)]
         except ValueError:
-            pass
+            logger.exception('Failed to list uploaded documents for prescription %s', self.pk)
         return []
 
     @property
@@ -925,8 +927,11 @@ class Prescription(Audit):
         try:
             return Season.objects.get(name=self.planned_season,
                                       start__year=self.planned_year)
-        except:
-            pass
+        except Season.DoesNotExist:
+            return None
+        except Exception:
+            logger.exception('Failed to find planned season for prescription %s', self.pk)
+            return None
 
     @property
     def is_draft(self):
@@ -1378,8 +1383,8 @@ class Prescription(Audit):
                 f for f in os.listdir(directory)
                 if os.path.isfile(os.path.join(directory, f)) and f.endswith('.pdf')
             ]
-        except (OSError, PermissionError):
-            # In case of any unexpected OS error, return an empty list.
+        except OSError:
+            logger.exception('Failed to list archived PDFs for prescription %s', self.pk)
             return []
         return archived_pdfs
 
@@ -1397,7 +1402,8 @@ class Prescription(Audit):
                 f for f in os.listdir(directory)
                 if os.path.isfile(os.path.join(directory, f)) and self.burn_id in f
             ]
-        except (OSError, PermissionError):
+        except OSError:
+            logger.exception('Failed to list uploaded files for prescription %s', self.pk)
             return []
         return uploaded_docs
 
@@ -1405,7 +1411,8 @@ class Prescription(Audit):
         try:
             override_admin_group= Group.objects.get(name='Override Application Administrator')
             return user.groups.filter(name=override_admin_group.name).exists()
-        except:
+        except Group.DoesNotExist:
+            logger.warning('Override Application Administrator group does not exist')
             return False
         
     def check_archive_status(self, request):
@@ -1957,9 +1964,7 @@ def prepare_archive_prescription(sender, instance, update_fields=None, **kwargs)
                 previous_status[key] = getattr(prescription, key)
             setattr(instance, "previous_status", previous_status)
         except Exception:
-            # Ignore errors (e.g. race conditions) — the post-save signal will
-            # simply find no previous_status attribute and skip archiving.
-            pass
+            logger.exception('Failed to capture previous status for prescription %s', instance.pk)
 
 # @receiver(post_save,sender=Prescription)
 # def archive_prescription(sender,instance,created,**kwargs):

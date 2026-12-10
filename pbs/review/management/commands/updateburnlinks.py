@@ -1,5 +1,9 @@
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
 from pbs.review.models import BurnProgramLink
+
+logger = logging.getLogger('pbs')
 
 class Command(BaseCommand):
     help = 'Updates the links between ePFP data and the spatial geodatabase.'
@@ -11,7 +15,8 @@ class Command(BaseCommand):
         try:
             BurnProgramLink.populate()
         except Exception as e:
-            raise CommandError(e)
+            logger.exception('Failed to update burn program links')
+            raise CommandError(str(e)) from e
 
         self.stdout.write('Burn Program successfully linked.')
 

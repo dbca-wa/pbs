@@ -6,7 +6,7 @@ from django.contrib.admin import SimpleListFilter
 from django.contrib.admin.utils import unquote, quote
 from django.contrib.auth.models import Group
 from django.urls import reverse
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
@@ -312,7 +312,8 @@ class ContingencyActionAdmin(SavePrescriptionMixin, PrescriptionMixin, BaseAdmin
                 obj.creator = request.user
                 obj.modifier = request.user
             except Contingency.DoesNotExist:
-                return
+                log.warning('Contingency %s not found when saving action', object_id, exc_info=True)
+                raise Http404('Contingency not found.')
 
         obj.save()
 
@@ -345,7 +346,8 @@ class ContingencyNotificationAdmin(SavePrescriptionMixin, PrescriptionMixin, Bas
                 obj.creator = request.user
                 obj.modifier = request.user
             except Contingency.DoesNotExist:
-                return
+                log.warning('Contingency %s not found when saving notification', object_id, exc_info=True)
+                raise Http404('Contingency not found.')
 
         obj.save()
 
@@ -776,7 +778,8 @@ class TreatmentAdmin(PrescriptionMixin, BaseAdmin):
             try:
                 obj.register = Register.objects.get(pk=object_id)
             except Register.DoesNotExist:
-                return
+                log.warning('Risk register %s not found when saving treatment', object_id, exc_info=True)
+                raise Http404('Risk register not found.')
 
         if 'locations' in form.cleaned_data:
             locations = list(form.cleaned_data.get('locations'))

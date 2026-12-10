@@ -12,7 +12,6 @@ from dateutil import tz
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.forms import ValidationError
 from django.conf import settings
-import sys
 from django.utils import timezone
 from django.contrib.gis.db.models import MultiPolygonField as DjangoMultiPolygonField
 
@@ -92,6 +91,7 @@ def get_region_choices():
     try:
         return [(r.id, r.name) for r in Region.objects.all()]
     except (ProgrammingError, OperationalError):
+        logger.warning('Unable to load region choices', exc_info=True)
         return []
 
 class PrescribedBurn(Audit):
@@ -682,9 +682,8 @@ class BurnProgramLink(models.Model):
                     obj.save()
                     burn_link_logger.info('Updated BurnProgramLink geometry for prescription id={} burn_id={} financial_year={}'.format(
                         prescription.id, prescription.burn_id, prescription.financial_year))
-            except:
-                # logger.error('ERROR: Assigning AnnulaIndicativeBurnProgram \n{}'.format(sys.exc_info()))
-                burn_link_logger.error('ERROR: Assigning AnnulaIndicativeBurnProgram \n{}'.format(sys.exc_info()))
+            except Exception:
+                burn_link_logger.exception('Failed to assign AnnualIndicativeBurnProgram geometry')
 
 
         from django.db import connection

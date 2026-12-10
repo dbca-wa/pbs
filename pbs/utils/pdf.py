@@ -1,5 +1,4 @@
 import tempfile
-import traceback
 import logging
 import shutil
 import humanize
@@ -21,7 +20,7 @@ from django.contrib import messages
 from pbs.email import PlainTextEmail
 from pbs.models import FileDownloadHash
 
-logger = logging.getLogger('pdf')
+logger = logging.getLogger('pdf_debugging')
 
 
 DOWNLOAD_LINK_EXPIRE_DAYS = settings.DOWNLOAD_LINK_EXPIRE_DAYS
@@ -192,8 +191,8 @@ class PdflatexResult(object):
         if self.directory:
             try:
                 shutil.rmtree(self.directory)
-            except :
-                traceback.print_exc()
+            except OSError:
+                logger.exception('Failed to remove temporary PDF directory %s', self.directory)
 
     @property
     def succeed(self):
@@ -286,12 +285,10 @@ def pdflatex(prescription,template="pfp",downloadname=None,embed=True,headers=Tr
         try:
             output = render_to_string("latex/" + template + ".tex", context)
             logger.info("Output to render for {0} {1} successful.".format(prescription.burn_id, downloadname))
-        except Exception as e:
-            traceback.print_exc()
+        except Exception:
             err_msg = u"PDF tex template render failed (might be missing attachments)."
-            #logger.exception("{0}\n{1}".format(err_msg,e))
-            result.err_msg = "{0}\n\n{1}\n\n{2}".format(err_msg,e, traceback.format_exc())
-            logger.info('PDF tex template render failed (might be missing attachments).')
+            logger.exception('%s Prescription: %s', err_msg, prescription.burn_id)
+            result.err_msg = err_msg
             logger.info("Returning result. No PDF output for {0}\n{1}. Check the log file for more info.".format(prescription.burn_id, downloadname))
             return result
 
@@ -340,7 +337,7 @@ def pdflatex(prescription,template="pfp",downloadname=None,embed=True,headers=Tr
             #print(res.stdout.decode())
         except subprocess.CalledProcessError as e:
             # print(f"Command '{cmd}' failed with return code {e.returncode}")
-            logger.info("Command {0} failed with return code {1}".format(cmd, e.returncode))
+            logger.exception("PDF compilation failed for %s with return code %s", prescription.burn_id, e.returncode)
             compile_output = "{0}\n{1}".format(
                 e.stdout.decode('utf-8', errors='replace'),
                 e.stderr.decode('utf-8', errors='replace')
@@ -393,12 +390,10 @@ def pdflatex(prescription,template="pfp",downloadname=None,embed=True,headers=Tr
         #             copied_log_file= os.path.join(log_dir, logfilename)
         #             result.log_file = copied_log_file
         return result
-    except Exception as e:
-        traceback.print_exc()
+    except Exception:
         err_msg = u"PDF generated failed."
-        #logger.exception("{0}\n{1}".format(err_msg,e))
-        result.err_msg = "{0}\n\n{1}\n\n{2}".format(err_msg,e, traceback.format_exc())
-        logger.info(err_msg)
+        logger.exception('%s Prescription: %s', err_msg, prescription.burn_id)
+        result.err_msg = err_msg
         return result
 
 def download_pdf_orig(request, prescription):
@@ -460,8 +455,8 @@ def download_pdf_orig(request, prescription):
                     PlainTextEmail(subject=subject).send(
                         [request.user.email], from_address=email_from, context={'body': message},
                     )
-                except Exception as e:
-                    logger.warning('Email notification could not be sent: {}'.format(e))
+                except Exception:
+                    logger.exception('Email notification could not be sent')
                 url = request.META.get('HTTP_REFERER')  # redirect back to the current URL
                 logger.info("__________________________ END _____________________________")
                 resp = HttpResponseRedirect(url)
