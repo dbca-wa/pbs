@@ -34,7 +34,6 @@ import os
 from django.template.loader import render_to_string
 from django.template import RequestContext
 from django.db.models import Q
-from django.db.models.functions import Lower
 import subprocess
 from django.db import IntegrityError
 from django.db.models.deletion import ProtectedError
@@ -49,7 +48,7 @@ logger = logging.getLogger('pbs')
 def order_fireload_by_burn_id(burns):
     return burns.order_by(
         'prescription__burn_id',
-        Lower('fire_name'),
+        'fire_id',
         'id',
     )
 
